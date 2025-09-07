@@ -1,6 +1,5 @@
 package com.amiree16.mealprep.domain;
 
-import jdk.jfr.Category;
 
 public class Ingredient {
     private final String name;
