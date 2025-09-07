@@ -26,6 +26,7 @@ public class Menu {
                 2) List recipes
                 3) Assign recipe to day/slot
                 4) Print week plan
+                5) Generate Shopping List
                 0) Exit
                 """);
             System.out.print("Choose: ");
@@ -34,6 +35,7 @@ public class Menu {
                 case "2" -> listRecipes();
                 case "3" -> assign(plan);
                 case "4" -> printPlan(plan);
+                case "5" -> generateShoppingList(plan);
                 case "0" -> { return; }
                 default -> System.out.println("Invalid option.");
             }
@@ -43,8 +45,7 @@ public class Menu {
     private void addRecipe() {
         System.out.print("Recipe name: ");
         String name = in.nextLine().trim();
-        System.out.print("Default servings (e.g., 2): ");
-        int servings = Integer.parseInt(in.nextLine().trim());
+        int servings = readInt("Default servings (e.g., 2):", 1, 100);
 
         List<RecipeIngredient> ris = new ArrayList<>();
         while (true) {
@@ -55,16 +56,14 @@ public class Menu {
             Category cat = Category.PANTRY;
             Ingredient ing = new Ingredient(ingName, cat);
 
-            System.out.print("Amount (number): ");
-            double amt = Double.parseDouble(in.nextLine().trim());
+            double amt = readDouble("Amount:", 0.0001);
 
-            System.out.print("Unit (G,KG,ML,L,PC,TSP,TBSP,CUP): ");
-            Unit unit = Unit.valueOf(in.nextLine().trim().toUpperCase());
+            Unit unit = readEnum("Unit (choose one):", Unit.class);
 
             ris.add(new RecipeIngredient(ing, amt, unit));
         }
         Recipe r = new Recipe(name, servings, ris);
-        recipes.saveRecipe(r); // <-- fix
+        recipes.saveRecipe(r);
         System.out.println("Saved recipe: " + r.getName());
     }
 
@@ -80,19 +79,16 @@ public class Menu {
         var all = recipes.findAll();
         if (all.isEmpty()) { System.out.println("Add recipes first."); return; }
         listRecipes();
-        System.out.print("Pick recipe number: ");
-        int idx = Integer.parseInt(in.nextLine().trim()) - 1;
+        int idx = readInt("Pick recipe number:", 1, all.size()) - 1;
+
         if (idx < 0 || idx >= all.size()) { System.out.println("Invalid."); return; }
         Recipe r = all.get(idx);
 
-        System.out.print("Day (MONDAY..SUNDAY): ");
-        DayOfWeek day = DayOfWeek.valueOf(in.nextLine().trim().toUpperCase());
+        DayOfWeek day = readEnum("Day (MONDAY..SUNDAY):", DayOfWeek.class);
 
-        System.out.print("Slot (BREAKFAST/LUNCH/DINNER): ");
-        MealSlot slot = MealSlot.valueOf(in.nextLine().trim().toUpperCase());
+        MealSlot slot = readEnum("Slot:", MealSlot.class);
 
-        System.out.print("Servings: ");
-        int servings = Integer.parseInt(in.nextLine().trim());
+        int servings = readInt("Servings:", 1, 50);
 
         planner.assign(plan, day, slot, r, servings);
         System.out.println("Assigned.");
@@ -108,4 +104,55 @@ public class Menu {
             System.out.println(list.isEmpty() ? "-" : String.join(", ", list));
         });
     }
+    private boolean yesNo(String prompt) {
+        while (true) {
+            System.out.print(prompt + " [y/n]: ");
+            String s = in.nextLine().trim().toLowerCase();
+            if (s.equals("y") || s.equals("yes")) return true;
+            if (s.equals("n") || s.equals("no")) return false;
+            System.out.println("Please type y or n.");
+        }
+    }
+
+    private int readInt(String prompt, int min, int max) {
+        while (true) {
+            System.out.print(prompt + " ");
+            try {
+                int v = Integer.parseInt(in.nextLine().trim());
+                if (v < min || v > max) throw new NumberFormatException();
+                return v;
+            } catch (NumberFormatException e) {
+                System.out.printf("Enter a number in [%d..%d].%n", min, max);
+            }
+        }
+    }
+
+    private double readDouble(String prompt, double minInclusive) {
+        while (true) {
+            System.out.print(prompt + " ");
+            try {
+                double v = Double.parseDouble(in.nextLine().trim());
+                if (v < minInclusive) throw new NumberFormatException();
+                return v;
+            } catch (NumberFormatException e) {
+                System.out.printf("Enter a number >= %.2f.%n", minInclusive);
+            }
+        }
+    }
+
+    private <E extends Enum<E>> E readEnum(String prompt, Class<E> type) {
+        System.out.printf("%s %s%n", prompt, java.util.Arrays.toString(type.getEnumConstants()));
+        while (true) {
+            String s = in.nextLine().trim().toUpperCase();
+            try { return java.lang.Enum.valueOf(type, s); }
+            catch (IllegalArgumentException e) { System.out.print("Try again: "); }
+        }
+    }
+    private void generateShoppingList(MealPlan plan) {
+        var svc = new com.amiree16.mealprep.service.ShoppingListService();
+        var lines = svc.generateLines(plan);
+        lines.forEach(System.out::println);
+    }
+
+
 }
